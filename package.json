@@ -8,7 +8,9 @@
 		"packages/chord/test/examples/61-tutorial",
 		"packages/coding-agent/examples/extensions/with-deps",
 		"packages/coding-agent/examples/extensions/custom-provider-anthropic",
-		"packages/coding-agent/examples/extensions/gondolin"
+		"packages/coding-agent/examples/extensions/gondolin",
+		"packages/coding-agent/examples/extensions/custom-provider-gitlab-duo",
+		"packages/coding-agent/examples/extensions/sandbox"
 	],
 	"scripts": {
 		"clean": "npm run clean --workspaces --if-present",
@@ -38,7 +40,7 @@
 		"profile:tui": "node scripts/profile-coding-agent-node.mjs --mode tui",
 		"profile:rpc": "node scripts/profile-coding-agent-node.mjs --mode rpc",
 		"test": "npm run test:scripts && npm run test --workspace packages --if-present",
-		"test:scripts": "node --test scripts/*.test.mjs scripts/*.test.ts",
+		"test:scripts": "node --test --test-concurrency=2 scripts/*.test.mjs scripts/*.test.ts",
 		"test:mcp-conformance": "node packages/coding-agent/test/mcp-conformance/run.ts",
 		"version:patch": "npm version patch --workspace packages --no-git-tag-version --no-workspaces-update && node scripts/sync-versions.js && npm install --package-lock-only --ignore-scripts",
 		"version:minor": "npm version minor --workspace packages --no-git-tag-version --no-workspaces-update && node scripts/sync-versions.js && npm install --package-lock-only --ignore-scripts",
@@ -66,13 +68,18 @@
 		"husky": "9.1.7",
 		"pnpm": "11.15.1",
 		"typescript": "7.0.2",
-		"yaml": "2.9.0"
+		"yaml": "2.9.0",
+		"@anthropic-ai/sandbox-runtime": "0.0.26",
+		"shx": "0.3.4"
 	},
 	"engines": {
 		"node": ">=22.19.0"
 	},
 	"version": "0.0.3",
 	"overrides": {
-		"protobufjs": "7.6.6"
+		"protobufjs": "7.6.6",
+		"shell-quote": "1.12.0",
+		"source-map-js": "1.2.2",
+		"vite": "8.3.4"
 	}
 }

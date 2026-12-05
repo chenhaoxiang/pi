@@ -42,7 +42,12 @@ import { spawnProcess, spawnProcessSync, waitForChildProcess } from "./utils/chi
 import { canonicalizePath, getCwdRelativePath } from "./utils/paths.ts";
 import { getPiUserAgent } from "./utils/pi-user-agent.ts";
 import { stripBom } from "./utils/text.ts";
-import { formatVersionCheckError, getLatestPiRelease, isNewerPackageVersion } from "./utils/version-check.ts";
+import {
+	formatVersionCheckError,
+	getLatestPiRelease,
+	isMaintainedForkVersion,
+	isNewerPackageVersion,
+} from "./utils/version-check.ts";
 import {
 	cleanupWindowsSelfUpdateQuarantine,
 	quarantineWindowsNativeDependencies,
@@ -101,6 +106,13 @@ async function fetchInstallerArtifact(url: string, label: string): Promise<strin
 	return await response.text();
 }
 
+function getManagedReleaseVerifyEnv(): NodeJS.ProcessEnv {
+	const nodeDir = dirname(process.execPath);
+	const pathKey = Object.keys(process.env).find((key) => key.toLowerCase() === "path") ?? "PATH";
+	const currentPath = process.env[pathKey] ?? "";
+	return { ...process.env, [pathKey]: [nodeDir, currentPath].filter(Boolean).join(delimiter) };
+}
+
 async function runManagedNpmCi(stageDir: string): Promise<void> {
 	// No age-gate override: the release lockfile pins every package, so npm never
 	// resolves versions and a configured min-release-age does not apply.
@@ -118,19 +130,6 @@ async function runManagedNpmCi(stageDir: string): Promise<void> {
 	if (code !== 0) throw new Error(`npm ${args.join(" ")} exited with code ${code ?? "unknown"}`);
 }
 
-/**
- * Environment for the managed release smoke test, with the Node.js running this update
- * first on PATH. On Windows the managed launcher runs Pi on the installer's standalone
- * Node without changing PATH, so the release's `node_modules/.bin` shim may otherwise
- * run an older system Node that cannot load the new release.
- */
-function getManagedReleaseVerifyEnv(): NodeJS.ProcessEnv {
-	const nodeDir = dirname(process.execPath);
-	const pathKey = Object.keys(process.env).find((key) => key.toLowerCase() === "path") ?? "PATH";
-	const currentPath = process.env[pathKey] ?? "";
-	return { ...process.env, [pathKey]: [nodeDir, currentPath].filter(Boolean).join(delimiter) };
-}
-
 function verifyManagedRelease(releaseDir: string, expectedVersion: string): void {
 	const binPath = join(
 		releaseDir,
@@ -138,11 +137,17 @@ function verifyManagedRelease(releaseDir: string, expectedVersion: string): void
 		".bin",
 		process.platform === "win32" ? `${APP_NAME}.cmd` : APP_NAME,
 	);
-	const result = spawnProcessSync(binPath, ["--version"], {
-		encoding: "utf8",
-		stdio: ["ignore", "pipe", "pipe"],
-		env: getManagedReleaseVerifyEnv(),
-	});
+	const verifyWithRunningNode =
+		process.platform !== "win32" && readFileSync(binPath, "utf8").startsWith("#!/usr/bin/env node");
+	const result = spawnProcessSync(
+		verifyWithRunningNode ? process.execPath : binPath,
+		verifyWithRunningNode ? [binPath, "--version"] : ["--version"],
+		{
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "pipe"],
+			env: getManagedReleaseVerifyEnv(),
+		},
+	);
 	if (result.error || result.status !== 0) {
 		const reason = result.error?.message || result.stderr.trim() || `exit code ${result.status ?? "unknown"}`;
 		throw new Error(`Could not verify managed Pi ${expectedVersion}: ${reason}`);
@@ -729,7 +734,7 @@ interface SelfUpdatePlan {
 async function getSelfUpdatePlan(force: boolean): Promise<SelfUpdatePlan> {
 	let latestRelease: Awaited<ReturnType<typeof getLatestPiRelease>>;
 	try {
-		latestRelease = await getLatestPiRelease(VERSION, { retry: true });
+		latestRelease = await getLatestPiRelease(VERSION, { retry: true, allowMaintainedFork: true });
 	} catch (error: unknown) {
 		throw new Error(`Could not determine latest ${APP_NAME} version: ${formatVersionCheckError(error)}`, {
 			cause: error,
@@ -832,6 +837,8 @@ function prepareWindowsNpmSelfUpdate(): void {
 
 export interface PackageCommandRuntimeOptions {
 	extensionFactories?: InlineExtension[];
+	/** Test-only seam for exercising the community self-update flow on a maintained fork build. */
+	allowMaintainedForkSelfUpdate?: boolean;
 }
 
 interface CommandSettingsResult {
@@ -1080,6 +1087,18 @@ export async function handlePackageCommand(
 	});
 
 	try {
+		if (options.command === "update") {
+			const target = options.updateTarget ?? { type: "self" };
+			if (
+				updateTargetIncludesSelf(target) &&
+				isMaintainedForkVersion(VERSION) &&
+				!runtimeOptions.allowMaintainedForkSelfUpdate
+			) {
+				throw new Error(
+					"Maintained Pi fork self-update is disabled. Install a verified release from this fork instead of the community pi.dev/npm channel.",
+				);
+			}
+		}
 		switch (options.command) {
 			case "install":
 				await packageManager.installAndPersist(source!, { local: options.local });

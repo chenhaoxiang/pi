@@ -142,7 +142,10 @@ const RETRYABLE_PROVIDER_ERROR_PATTERN = buildProviderErrorPattern([
 	"stopped before completing the response",
 	// Codex CLI mid-stream disconnect, relayed by proxies that wrap the Codex CLI,
 	// e.g. "stream disconnected before completion: stream closed before response.completed" (#11057).
+
 	"stream disconnected before completion",
+	"stream closed before response\\.completed",
+	"http2 request did not get a response",
 	// Magpie gateway relaying a dropped upstream Anthropic stream, e.g.
 	// "Claude Code's stream from Anthropic was cut short after the reply had begun" (#11879).
 	"cut short after the reply had begun",
@@ -177,9 +180,12 @@ const RETRYABLE_PROVIDER_ERROR_PATTERN = buildProviderErrorPattern([
 ]);
 
 /**
- * Retry policy: bounded attempts with exponential backoff (`baseDelayMs * 2^(attempt-1)`).
- * `maxAgentDelayMs` caps each computed delay and defaults to 60 seconds.
- * Matches `settings.retry` (`enabled`, `maxRetries`, `baseDelayMs`, `maxAgentDelayMs`) in coding-agent; kept
+ * Retry policy: bounded attempts with stepped backoff (multiples of `baseDelayMs`).
+ * `maxAgentDelayMs` caps each computed delay and defaults to 100 seconds.
+ * A consecutive-error circuit breaker stops a retry loop when the same transient failure keeps
+ * repeating, even if the broader retry budget is larger.
+ * Matches `settings.retry` (`enabled`, `maxRetries`, `baseDelayMs`, `maxAgentDelayMs`,
+ * `maxConsecutiveSameErrorRetries`) in coding-agent; kept
  * here so the classifier and the policy-driven retry loop live together and stay reusable
  * by the SDK and other callers.
  */
@@ -187,18 +193,39 @@ export interface RetryPolicy {
 	enabled: boolean;
 	/** Max retry attempts (0 = no retries). The initial call never counts as a retry. */
 	maxRetries: number;
-	/** Base delay in ms. Per-attempt delay is `baseDelayMs * 2^(attempt-1)` before jitter. */
+	/** Base delay in ms, multiplied by the stepped schedule; 1000 uses the schedule in seconds. */
 	baseDelayMs: number;
-	/** Optional cap for agent-level retry delays in ms. Defaults to 60 seconds. */
+	/** Optional cap for agent-level retry delays in ms. Defaults to 100 seconds. */
 	maxAgentDelayMs?: number;
+	/** Optional consecutive equivalent transient-error limit. `0` disables the circuit breaker. */
+	maxConsecutiveSameErrorRetries?: number;
 }
 
-export const DEFAULT_MAX_AGENT_RETRY_DELAY_MS = 60_000;
+export const DEFAULT_MAX_AGENT_RETRY_DELAY_MS = 100_000;
+/** Stop after this many consecutive equivalent transient errors, before the large retry budget spins. */
+export const DEFAULT_MAX_CONSECUTIVE_SAME_ERROR_RETRIES = 12;
+
+const RETRY_DELAY_MULTIPLIERS = [1, 3, 5, 6, 8, 10, 12, 14, 16, 18, 20, 22, 26, 30, 35, 40, 50, 60, 70, 80, 90, 100];
 
 export function retryDelayMs(policy: Pick<RetryPolicy, "baseDelayMs" | "maxAgentDelayMs">, attempt: number): number {
-	const delay = policy.baseDelayMs * 2 ** Math.max(0, attempt - 1);
+	const index = Math.min(Math.max(0, attempt - 1), RETRY_DELAY_MULTIPLIERS.length - 1);
+	const delay = policy.baseDelayMs * RETRY_DELAY_MULTIPLIERS[index];
 	const safeDelay = Number.isSafeInteger(delay) ? delay : Number.MAX_SAFE_INTEGER;
 	return Math.min(safeDelay, policy.maxAgentDelayMs ?? DEFAULT_MAX_AGENT_RETRY_DELAY_MS);
+}
+
+/**
+ * Build a stable comparison key for repeated provider failures without preserving volatile request ids.
+ * This is deliberately narrow: it does not classify errors or turn different failure messages into
+ * one bucket; it only removes common request-id spellings and collapses whitespace.
+ */
+export function retryErrorFingerprint(errorMessage: string): string {
+	return errorMessage
+		.trim()
+		.toLowerCase()
+		.replace(/\b(?:request[ _-]?id)\s*[:=]\s*[a-z0-9._-]+\b/gi, "request-id:<request-id>")
+		.replace(/\breq_[a-z0-9_-]+\b/gi, "<request-id>")
+		.replace(/\s+/g, " ");
 }
 
 /** Optional callbacks emitted by {@link retryAssistantCall} around each retry. */
@@ -250,10 +277,11 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
  *   too, so callers do not need to care when cancellation happened.
  * - A non-retryable error (per {@link isRetryableAssistantError}, including quota/
  *   billing exhaustion) is returned immediately so deterministic errors fail fast.
- * - Otherwise retries up to `maxRetries` times with exponential backoff, emitting
- *   `onRetryScheduled` before each sleep, `onRetryAttemptStart` after each sleep before
- *   the retried call starts, and `onRetryFinished` once at the end (whether the loop
- *   ends in success, exhausted retries, or an aborted backoff).
+ * - Otherwise retries up to `maxRetries` times with stepped backoff, stopping earlier when the same
+ *   transient error reaches `maxConsecutiveSameErrorRetries` (default 12), emitting `onRetryScheduled`
+ *   before each sleep, `onRetryAttemptStart` after each sleep before the retried call starts, and
+ *   `onRetryFinished` once at the end (whether the loop ends in success, exhausted retries, a
+ *   repeated-error circuit break, or an aborted backoff).
  *
  * When `policy` is undefined or disabled, the first response is returned unchanged
  * (equivalent to calling `produce()` directly).
@@ -266,8 +294,12 @@ export async function retryAssistantCall(
 ): Promise<AssistantMessage> {
 	const maxAttempts = policy?.enabled ? policy.maxRetries : 0;
 
+	const maxConsecutiveSameErrorRetries =
+		policy?.maxConsecutiveSameErrorRetries ?? DEFAULT_MAX_CONSECUTIVE_SAME_ERROR_RETRIES;
 	let attempt = 0;
 	let lastRetry: { attempt: number; errorMessage: string } | undefined;
+	let lastErrorFingerprint: string | undefined;
+	let consecutiveSameErrorCount = 0;
 	for (;;) {
 		const response = await produce();
 
@@ -283,8 +315,15 @@ export async function retryAssistantCall(
 			return response;
 		}
 
-		// Non-retryable, or budget exhausted: return the final error message.
-		if (attempt >= maxAttempts || !isRetryableAssistantError(response)) {
+		const retryable = isRetryableAssistantError(response);
+		const fingerprint = retryErrorFingerprint(response.errorMessage || "Unknown error");
+		consecutiveSameErrorCount = fingerprint === lastErrorFingerprint ? consecutiveSameErrorCount + 1 : 1;
+		lastErrorFingerprint = fingerprint;
+		const circuitOpen =
+			retryable && maxConsecutiveSameErrorRetries > 0 && consecutiveSameErrorCount >= maxConsecutiveSameErrorRetries;
+
+		// Non-retryable, budget exhausted, or a repeated transient failure: return the final error.
+		if (attempt >= maxAttempts || !retryable || circuitOpen) {
 			if (lastRetry) await callbacks?.onRetryFinished?.(false, lastRetry.attempt, response.errorMessage);
 			return response;
 		}
@@ -321,7 +360,9 @@ export async function retryAssistantCall(
  */
 export function isRetryableAssistantError(message: AssistantMessage): boolean {
 	if (message.stopReason !== "error" || !message.errorMessage) return false;
-	const errorMessage = message.errorMessage;
+	// Help URLs such as /account/billing are not error semantics. Keep a nonempty marker
+	// so transport wording like "request to <url> failed, reason:" remains recognizable.
+	const errorMessage = message.errorMessage.replace(/\b(?:https?|wss?):\/\/[^\s<>"')]+/gi, "<url>");
 	if (NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN.test(errorMessage)) return false;
 	return RETRYABLE_PROVIDER_ERROR_PATTERN.test(errorMessage);
 }
