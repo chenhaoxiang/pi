@@ -1,29 +1,34 @@
 # Changelog
 
-## [1.7.0-fork.1] - 2026-11-28
+## [1.8.0] - 2026-12-03
+
+### Breaking Changes
+
+- Renamed OpenRouter's chat-completions image API from `openrouter-images` to `openrouter-chat-images`; `openrouter-images` now refers to OpenRouter's `POST <baseUrl>/images` endpoint
+
+### Added
+
+- Added `sessionId` to `ClassifierOptions` and `ImagesOptions`, forwarded by `pi-decision` and `pi-image`
+- Added the `openrouter-images` API (`POST <baseUrl>/images`) for OpenRouter image models that are not served on `/chat/completions`, and updated the OpenRouter catalog source to select between `openrouter-images` and `openrouter-chat-images` from each model's `endpoints`
+- Added the decision models `jev-1.14`, `gemini-decision-1` and `gpt-6-luna-decision` as `opencode-go` and `opencode` classifier models, with text and image input; Zen's `jev-1.13` and `jev-1.13-free` now also take images and have a 64K context window ([#12484](https://github.com/earendil-works/pi/issues/12484))
+- Added Baseten's decision models (bison-1, groundhog-1, elephant-1, mammoth-1, joey-1) as `baseten` classifier models on its System One endpoint, with text and image input ([#12712](https://github.com/earendil-works/pi/issues/12712))
 
 ### Changed
 
-- Integrated the community v1.7.0 dependency closure while retaining the fork's own contracts in this package.
-
-## [1.6.1-fork.1] - 2026-11-27
-
-### Changed
-
-- Integrated the community v1.6.1 provider, stream and retry-classification fixes while keeping the fork stepped retry schedule, circuit breaker, billing-URL guard and Codex pre-response deadline.
-
-## [1.6.0-fork.2] - 2026-11-26
+- Narrowed OpenRouter empty-`stop` retry handling to `native_finish_reason: "MALFORMED_RESPONSE"` instead of maintaining an allowlist of OpenRouter's clean stop reasons ([#12407](https://github.com/earendil-works/pi/issues/12407))
 
 ### Fixed
 
-- Restored the Codex response-headers deadline and SSE body idle timeout dropped while integrating the community 1.6 transport, including the request-phase diagnostic and its tests. A request that never returns response headers is bounded again instead of inheriting the multi-hour idle timeout.
-
-## [1.6.0-fork.1] - 2026-11-26
-
-### Changed
-
-- Integrated the community 1.6.0 provider transport, schema and catalog line while keeping the fork's 600-attempt stepped retry schedule, consecutive-error circuit breaker, billing-URL classification guard and Codex pre-response deadline.
-- Added the code-owner build seam used by Durable (`./session-resources`, image fit) without changing provider routing or credential handling.
+- Kept OpenAI Codex WebSocket continuation when the output token limit shrinks as the context grows, instead of resending the full history every turn ([#12444](https://github.com/earendil-works/pi/issues/12444))
+- Fixed `openai-completions` dropping signature-only `reasoning.text` deltas (such as Claude's final thinking signature chunk via OpenRouter or Bifrost) and collapsing consecutive `reasoning_details` entries with different `index` values ([#9534](https://github.com/earendil-works/pi/issues/9534), [#12615](https://github.com/earendil-works/pi/issues/12615))
+- Fixed `google-generative-ai` and `google-vertex` `MALFORMED_RESPONSE` stops (`Provider stopped with: MALFORMED_RESPONSE`) not being retried automatically ([#12622](https://github.com/earendil-works/pi/issues/12622))
+- Fixed OpenCode Go's 48 MiB request body limit (HTTP 400 `decoded body exceeds 50331648 bytes`) being retried as a transient error instead of detected as context overflow, so sessions now compact and recover ([#12625](https://github.com/earendil-works/pi/issues/12625))
+- Fixed Amazon Bedrock `Too many tokens` throttling errors not being retried automatically ([#12574](https://github.com/earendil-works/pi/pull/12574) by [@acmerfight](https://github.com/acmerfight))
+- Fixed a repeated browser sign-in for OpenAI Codex, Anthropic or Radius in the same process failing with `State mismatch.` while the new login waited until it timed out: closing the OAuth callback server now also closes connections the browser kept open ([#12724](https://github.com/earendil-works/pi/issues/12724))
+- Fixed DeepSeek prompt updates being sent in the wrong form per model: `deepseek-flash` now gets them in place mid-conversation and keeps its cached prefix, and `deepseek-v4-pro`, which moves later system messages into the leading prompt anyway, now gets one merged leading prompt ([#12658](https://github.com/earendil-works/pi/issues/12658))
+- Fixed Groq rejecting tool calls with HTTP 400 `missing properties` when a model left out an optional argument: Groq models no longer get strict tool schemas, because Groq does not constrain tool-call arguments ([#12653](https://github.com/earendil-works/pi/issues/12653))
+- Fixed URL-safe base64 Google thought signatures being dropped on replay, which made Gemini 3+ answer every follow-up to a tool call with `400 INVALID_ARGUMENT` on Gemini-compatible hosts that return them ([#12637](https://github.com/earendil-works/pi/issues/12637))
+- Fixed `upstream_error: upstream SSE stream failed` gateway errors not being retried automatically ([#12605](https://github.com/earendil-works/pi/issues/12605))
 
 ## [1.7.0] - 2026-11-27
 
@@ -97,7 +102,6 @@
 - Fixed Anthropic, OpenAI Codex, Mistral, and pi-messages SSE streams rescanning an incomplete event on every chunk, which made large events take time quadratic in their size. All four now share one SSE parser, so OpenAI Codex also accepts CRLF line endings, OpenAI Codex and pi-messages accept lone CR line endings, pi-messages joins events with several `data:` lines, and Anthropic no longer ends an event at a CRLF split across chunks ([#12224](https://github.com/earendil-works/pi/issues/12224))
 - Fixed `isContextOverflow()` treating error codes that contain `request_too_large` inside a longer identifier, such as `plugin_request_too_large`, as context overflow, which sent unrelated request errors into compact-and-retry ([#12343](https://github.com/earendil-works/pi/issues/12343), [#12438](https://github.com/earendil-works/pi/pull/12438) by [@muyiyr](https://github.com/muyiyr))
 - Fixed OpenRouter turns ending silently when the upstream failed after streaming only reasoning, e.g. Gemini's `MALFORMED_RESPONSE`, which OpenRouter reports as `finish_reason: "stop"`. A `stop` without text or tool calls whose `native_finish_reason` is not a clean stop is now an empty-response error and is retried ([#12407](https://github.com/earendil-works/pi/issues/12407))
-
 
 ## [1.6.0] - 2026-11-20
 
