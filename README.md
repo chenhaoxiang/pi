@@ -12,14 +12,6 @@
 
 # Pi
 
-## Maintained fork
-
-This is the maintained `chenhaoxiang/pi` fork of [earendil-works/pi](https://github.com/earendil-works/pi). The **1.5.2-fork.2** source candidate uses the exact community v1.5.2 baseline, updates coding-agent's external Undici dependency to 8.12.4 for the published security fixes, and retains our bounded Responses disconnect recovery, fork update-channel protection and dependency security fixes. It also fixes transient rate limits being misclassified by billing help URLs. Automatic retries default to 600 attempts with stepped delays capped at 100 seconds and an equivalent-error circuit breaker. Native scheduled execution v1, its unattended-input guard v1 and existing compaction extension boundaries are retained. This source candidate does not publish or install a release, replace the existing 1.5.2-fork.1 installation or prior SDKs, or eliminate upstream disconnects. This dependency correction does not update Node's built-in Undici/fetch.
-
-`main` carries reviewed fork changes; `upstream-main` is the untouched community mirror. Use the pinned assets from [this fork's GitHub Releases](https://github.com/chenhaoxiang/pi/releases), not the community installer/npm commands below, when installing this fork. Community self-update and its banner are disabled for canonical maintained fork versions; extension updates remain separate. See the [maintenance and rollback runbook](packages/coding-agent/docs/fork-maintenance.md).
-
-The remaining sections describe the community project and its installation channels.
-
 Pi is a minimal, extensible agent harness that you can make your own.
 
 Adapt Pi to your workflows, not the other way around. Customize Pi with [extensions](packages/coding-agent/docs/extensions.md), [skills](packages/coding-agent/docs/skills.md), [prompt templates](packages/coding-agent/docs/prompt-templates.md), and [themes](packages/coding-agent/docs/themes.md). Bundle them as [Pi packages](packages/coding-agent/docs/packages.md) and share via npm or git.

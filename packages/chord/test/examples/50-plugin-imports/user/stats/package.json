@@ -3,6 +3,6 @@
 	"private": true,
 	"type": "module",
 	"dependencies": {
-		"@bob/words": "1.0.0"
+		"@bob/words": "git+file:///path/to/words.git#<commit>"
 	}
 }
