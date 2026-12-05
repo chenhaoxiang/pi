@@ -34,20 +34,6 @@ Use the reference pages to look up [CLI options](cli.md), [settings](settings.md
 
 For platform-specific help, see [Terminal Setup](terminal-setup.md), [Windows](windows.md), [tmux](tmux.md), [Termux on Android](termux.md), or [Containerization](containerization.md).
 
-## Maintained fork
-
-The maintained `chenhaoxiang/pi` fork keeps its branch, release, host-peer, dependency-security, and installation contracts in the following operator references:
-
-- [Fork maintenance](fork-maintenance.md)
-- [Fork branch protection](fork-branch-protection.md)
-- [Fork installation](fork-installation-2026-10-08.md)
-- [Fork dependency security](fork-dependency-security-2026-10-08.md)
-- [Fork local extension maintenance](fork-local-extension-maintenance.md)
-- [Fork upgrade 1.1.0](fork-upgrade-1.1.0-2026-10-10.md)
-- [Fork upgrade 1.2.0](fork-upgrade-1.2.0-2026-10-14.md)
-- [Fork upgrade 1.3.0](fork-upgrade-1.3.0-2026-10-17.md)
-- [Fork upgrade 1.4.0](fork-upgrade-1.4.0-2026-10-22.md)
-
 ## Work safely
 
 Pi's tools and extensions run with the permissions of the Pi process. Project trust controls which project resources Pi loads, but it does not sandbox tool calls. Review [Security](security.md) before using untrusted files, repositories, extensions, or unattended automation.
