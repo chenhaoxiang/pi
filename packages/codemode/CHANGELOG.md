@@ -1,17 +1,16 @@
 # Changelog
 
-## [1.7.0-fork.1] - 2026-11-28
+## [1.8.0] - 2026-12-03
 
-### Changed
+### Fixed
 
-- Integrated the community v1.7.0 dependency closure while retaining the fork's own contracts in this package.
+- Fixed scripts that declare `const` or `let` named `tools` or `console` (`const tools = await searchTools(...)`) failing with `SyntaxError: invalid redefinition of parameter name` before they ran; a local declaration now shadows the global like any other name ([#11878](https://github.com/earendil-works/pi/pull/11878) by [@arajkumar](https://github.com/arajkumar))
 
 ## [1.7.0] - 2026-11-27
 
 ## [1.6.1] - 2026-11-25
 
 ## [1.6.0] - 2026-11-20
-
 
 ## [1.5.2] - 2026-11-10
 
