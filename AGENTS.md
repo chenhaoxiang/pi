@@ -1,36 +1,5 @@
 # Development Rules
 
-## Maintained fork contract
-
-- This repository is `chenhaoxiang/pi`; `earendil-works/pi` remains the community upstream.
-- `main` is the reviewed maintenance branch. `upstream-main` contains only the community tree, with no fork changes. Never force-push either branch or replace maintenance history with the mirror.
-- The `1.7.0-fork.1` source candidate is based on exact community tag `v1.7.0` (`fb0fe823539f6d04850f6e34748c01f01f212e1f`); source, release and installed acceptance are separate. The 11 public workspace packages, including pi-schema, use lockstep `1.7.0-fork.1` versions. Retain prior fork fixes, security regressions and immutable release history; see the fork maintenance runbook.
-- Fork distributions use immutable GitHub Release assets, source provenance and SHA-256 checksums. Do not publish the community npm identity or write to the community pi.dev/R2 release service.
-- The community release automation below applies only to the community repository. For this fork, use reviewed PRs and the [fork maintenance runbook](packages/coding-agent/docs/fork-maintenance.md).
-- Existing Pi processes are not hot-upgraded by replacing a launcher. Preserve their installation and do not force-restart active sessions.
-
-## Documentation map
-
-- [1.4.0-fork.1 synchronization](packages/coding-agent/docs/fork-upgrade-1.4.0-2026-10-22.md): exact stable baseline, overlap resolution, development security patches, extension compatibility and separate release/install evidence.
-
-- [1.7.0-fork.1 synchronization](packages/coding-agent/docs/fork-maintenance.md#170-dependency-closure-integration): the community v1.7.0 dependency closure, the fork seams restored on top of it, and the separate release/install stages.
-
-- [Branch protection](packages/coding-agent/docs/fork-branch-protection.md): Owner-approved main PR/Actions checks/history protection, mirror-only fast-forward safeguards, merge-only single-maintainer behavior, rollout and recovery evidence boundaries.
-
-- [1.3.0-fork.1 synchronization](packages/coding-agent/docs/fork-upgrade-1.3.0-2026-10-17.md): exact community baseline, retained fork protections, exact workspace dependency pins, validation and immutable release/install boundaries.
-
-- [1.2.0-fork.1 upgrade](packages/coding-agent/docs/fork-upgrade-1.2.0-2026-10-14.md): exact community baseline plus three selected validation fixes, Pi 1.2 package-graph migration, retained fork behavior, immutable release and installed-byte/RPC/rollback acceptance.
-
-- [Local extension maintenance](packages/coding-agent/docs/fork-local-extension-maintenance.md): host-owned SDK peers, immutable npm resources, browser/memory handover and rollback; coordination plan at `openspec/changes/local-plugin-upgrade-1-1-0/`.
-
-- [1.1.0-fork.1 upgrade](packages/coding-agent/docs/fork-upgrade-1.1.0-2026-10-10.md): exact community baseline, retained fork boundaries, published source/assets, installed acceptance, rollback and validation limits.
-
-- [Dependency security maintenance](packages/coding-agent/docs/fork-dependency-security-2026-10-08.md): exact corrected resolutions, standalone sandbox coverage and two retained upstream high findings.
-
-- [1.0.4-fork.1 installed acceptance](packages/coding-agent/docs/fork-installation-2026-10-08.md): immutable source/assets, verified local launcher and preserved-runtime boundaries.
-
-- [Fork maintenance](packages/coding-agent/docs/fork-maintenance.md): baseline, disconnect recovery, distribution, validation, installation and rollback boundaries.
-
 ## Conversational Style
 
 - Keep answers short and concise
@@ -46,6 +15,7 @@
 ## Code Quality
 
 - Read files in full before wide-ranging changes, before editing files you have not fully inspected, and when asked to investigate or audit. Do not rely on search snippets for broad changes.
+- Before recommending a fix design, check how sibling implementations (other adapters, providers, commands) handle the same concern, and follow that pattern. If you deviate, say why.
 - No `any` unless absolutely necessary.
 - Never tell the members of a typed union apart with `in` (`"report" in entry`): make it a tagged union (a `kind` field) and switch on the tag. `in` is only for values of unknown type at a trust boundary (wire input, files, Node errors), for feature detection, and for stored or frozen wire formats that a version bump would have to change (say so in a comment).
 - No runtime checks of values whose types TypeScript already guarantees (no `typeof`/`instanceof`/`Array.isArray`/shape guards on typed parameters, typed callback results or typed declarations). Validate only at decided trust boundaries (wire input, schema-checked arguments and params).
@@ -152,6 +122,14 @@ When closing issues via commit:
 ## Writing p2 plugin code
 
 Before writing or reviewing plugin code in `apps/p2` (server and worker facets, contracts, stores), read [apps/p2/docs/plugin-practices.md](apps/p2/docs/plugin-practices.md) in full and follow it.
+
+## Working on p4
+
+Work on p4 (`apps/p4`: its base, its plugins, its docs) starts by reading [apps/p4/docs/README.md](apps/p4/docs/README.md), then the guides it lists, in its order, in full, and the target API it names. Follow them.
+
+## Working on p3 (Pi Roam) packages
+
+Work on a p3 (Pi Roam) package in `apps/p3` starts by reading [apps/p3/docs/README.md](apps/p3/docs/README.md), then the guides it lists, in its order, in full. Follow them. p3's guides moved to `apps/p4/docs/` with the target API; its README points there.
 
 ## Building p2's web UI
 
