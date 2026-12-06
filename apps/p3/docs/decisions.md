@@ -1,11 +1,14 @@
 # p3 decisions
 
-The owner's decisions for p3, newest last. Chord decisions are in `packages/chord/docs/decisions.md`; the state of p3
-and its working rules are in `handoff.md`.
+The owner's decisions for p3, newest last. Chord decisions are in `packages/chord/docs/decisions.md`; the working
+rules are in `workflow.md`. An entry marked **(Superseded …)** is kept as the record; the entry it names wins. Paths in
+older entries that say `docs/<file>` or `apps/p3/docs/<file>` now are `apps/p3/docs/archive/<file>` (moved 2026-11-14).
 
-- **Work on branch `p3` in `/home/badlogic/pi`, no worktrees (owner, 2026-11-06: "no worktree. work in a branch in the
+- **(Superseded by "p3 lives on main", 2026-11-07.)** **Work on branch `p3` in `/home/badlogic/pi`, no worktrees (owner, 2026-11-06: "no worktree. work in a branch in the
   pi folder"):** the shared checkout is switched to `p3`; p3 work, and Chord changes p3 needs, are committed there and
   pushed to `origin/p3`; Chord changes are brought to main afterwards. Build subagents work in the same checkout.
+- **p3 lives on main (owner, 2026-11-07: "switch to main, p3 can live there too, branch sucks"; supersedes "Work on
+  branch p3"):** `apps/p3/` on main of earendil-works/pi; commit only your own files, never `git add -A`.
 - **Reloads first (owner, 2026-11-06: "first order is actually the whole reload shit. that needs to be smooth and
   perfect ... keep [server restarts] to its absolute minimum"):** base code is vocabulary (the API re-exports Chord's
   plugin surface once; the principal, `defineFacet`, host kinds; the start script, the worker entry, a web entry
@@ -13,13 +16,13 @@ and its working rules are in `handoff.md`.
   live in the contract file of the plugin that serves them. An object owning a native sits in a small plugin of its
   own; the logic around it in other plugins, read at use. A step is done only when editing each of its plugins during
   use loses nothing and leaves the kit's restart mark (`plugins.state.base`) false.
-- **Baby steps (owner, 2026-11-06: "we want baby steps, not humongous steps, we should start with something
+- **(The step order is superseded by `slices/`, 2026-11-14; baby steps stand.)** **Baby steps (owner, 2026-11-06: "we want baby steps, not humongous steps, we should start with something
   simple"):** step 0 is the kit server (own port and data directory), the owner's sign-in and one page plugin showing a
   value from a server object, done when editing it on the page and on the server reloads it in place without a
   restart (the reload test every later step keeps green). Then one small step each: a session list, a session worker,
   the harness with a fake model and a minimal chat, real models, and on. The first spec draft (the whole skeleton at once)
   moved to `docs/map/`: a map of where the steps lead, not a spec.
-- **Principals are `server`, `worker`, `user`, `guest` (owner, 2026-11-06):** `{ kind: "server" }`, `{ kind: "worker";
+- **(Superseded by "The principal is identity only", 2026-11-13.)** **Principals are `server`, `worker`, `user`, `guest` (owner, 2026-11-06):** `{ kind: "server" }`, `{ kind: "worker";
   session }`, `{ kind: "user"; id }`, `{ kind: "guest" }` reserved until sharing is designed. The owner is the first
   user: the kit's owner link signs in as the user p3 names (Chord decision "The kit's owner is a principal the app
   chooses").
@@ -59,7 +62,7 @@ and its working rules are in `handoff.md`.
   who may send in a session uses every resource in its selection, whoever started the run (as decided earlier: `origin`
   is out, illusory against prompt injection). The stress test's "authority per run" gap (`model-stress/report.md`, both
   reviews) is dropped; defining a session's resources (projects, lock-down, what is brought in) is the mechanism.
-- **Resource model direction (owner, 2026-11-08, voice walkthrough; to be specified and reviewed against p2's
+- **(Superseded by "Locks" and "Direction", 2026-11-13: one owner, only people confined, locks instead of resources and a policy plugin.)** **Resource model direction (owner, 2026-11-08, voice walkthrough; to be specified and reviewed against p2's
   features, then explained):** users (including a reserved instance user for company resources); resources, each owned
   by one user, with its own login or none, never changing whose login it uses (Cristina's own Radius login is her own
   resource); users create resources only for themselves, admins for the instance user; plugins create their built-in
@@ -77,11 +80,11 @@ and its working rules are in `handoff.md`.
   Configured resources cover fine-grained cases (conversation access to one session with chosen actions, expiring list
   entries). Rendering: renderers per contract and form (row, card, detail, ...) from any plugin, detail views assembled
   from panels several plugins contribute. No stringly-typed APIs.
-- **Session metadata store on the server (owner, 2026-11-09, voice):** a session's data lives in one of two places, and
+- **(Superseded by "Session data on the server as host-keyed documents", 2026-11-09.)** **Session metadata store on the server (owner, 2026-11-09, voice):** a session's data lives in one of two places, and
   a plugin picks one per fact. (1) The **session metadata store** on the server, provided by the base: everything about
   a session that is needed while its worker is not running (title, pin, archive, location, a Discord channel binding, a
   plugin's labels or settings for that session). Any plugin writes to it under its own typed key per session (a token
-  defined once in its contract file with a name and a schema, like `defineState`); server code reads and writes it by
+  defined once in its contract file with a name and a schema, like `defineDocument`); server code reads and writes it by
   session id without starting the worker; the worker reads its own session's metadata through a view and writes through
   server methods (one writer: the server). A rename is one server write. (2) The **session's own store**: everything
   only used while the worker runs (transcript, Durable state, a plugin's working data). Never keep the same fact in
@@ -96,7 +99,7 @@ and its working rules are in `handoff.md`.
   every kind of data the core stores hold, plugin data included, and we bet on it.
 - **Session data on the server as host-keyed documents (owner, 2026-11-09, supersedes the typed metadata store of the
   "Session metadata store" entry):** each plugin keeps its per-session server data in its own server object as Chord
-  documents or table rows keyed by the session's host address (`defineState(..., { keyed: Session })`, table columns
+  documents or table rows keyed by the session's host address (`defineDocument(..., { keyed: Session })`, table columns
   `host(Session)`; Chord decision "Documents and table rows can belong to a host"); its worker part follows its own
   document through its own view (pinned with `at(Session({ id: principal.session }))`). Export of a session = its own
   store + every server record and row belonging to its address, in the store archive format; import into a non-empty
@@ -503,3 +506,13 @@ and its working rules are in `handoff.md`.
   agent with a shell on a machine can do whatever that machine's user can, the Pi's data and the command socket
   included: that is how it writes plugins. Confining an agent means no shell, or a location without the owner's files
   (a sandbox). Documented in `base.md`, "What admission confines".
+- **A kind keeps its own store object; no generated store (Mario, 2026-11-27: "this doesn't look like it is saving
+  us anything"):** the target API (the API rework, decisions 144-155 of the main session) does not generate a kind's
+  store from `thingServer` (tables, named queries and writes declared there), and adds no things-layer storage for a
+  kind's values (`persisted(schema)`) or rows (`persistedList(Row)`). Why: of the 15 kinds on main, 6 store nothing of
+  their own, 4 store a few small values, 2 a value plus a secret or a catalog, 3 a collection; a generated store would
+  save notes about 50 of its 315 lines (the `local` contract, `serveStore`, `clear`, the gone table, `present()`),
+  while the rest is the kind's own logic (unique `at`, the order cursor, authors' names, the queries). The repeated
+  part, the gone mark against a write landing after the thing's `delete` hook (notes, checklist, canvas), goes with a
+  things-level fence instead: the hook runs only after every call admitted on the thing settled. Until that fence
+  exists, the gone tables stay.

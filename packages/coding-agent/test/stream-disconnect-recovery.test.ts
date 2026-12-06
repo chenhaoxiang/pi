@@ -49,7 +49,7 @@ describe("Responses disconnect session recovery", () => {
 		let calls = 0;
 		const executions: string[] = [];
 		const projections: string[] = [];
-		const model = getModel("anthropic", "claude-sonnet-4-5")!;
+		const model = getModel("anthropic", "claude-sonnet-4-6")!;
 		const parameters = Type.Object({ text: Type.String() });
 		const tool: AgentTool<typeof parameters> = {
 			name: "echo",
