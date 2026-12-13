@@ -118,7 +118,7 @@ if (process.platform !== "win32") fs.chmodSync(piPath, 0o755);
 	}
 
 	async function runPackageCommandDirectly(args: string[]): Promise<void> {
-		expect(await handlePackageCommand(args)).toBe(true);
+		expect(await handlePackageCommand(args, { allowMaintainedForkSelfUpdate: true })).toBe(true);
 	}
 
 	function extensionPaths(
@@ -641,6 +641,7 @@ if (process.platform !== "win32") fs.chmodSync(piPath, 0o755);
 
 		const list = selector.getResourceList();
 		initTheme("dark");
+		list.handleInput("llama.cpp");
 		expect(list.render(80).join("\n")).toContain("Built-in");
 		expect(list.render(80).join("\n")).toContain("llama.cpp");
 		list.handleInput(" ");
@@ -672,6 +673,7 @@ if (process.platform !== "win32") fs.chmodSync(piPath, 0o755);
 		);
 
 		const list = selector.getResourceList();
+		list.handleInput("mcp");
 		list.handleInput(" ");
 		expect(settingsManager.getProjectSettings().extensions).toEqual(["+builtin:mcp"]);
 		list.handleInput(" ");

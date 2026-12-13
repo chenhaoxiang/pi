@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isMaintainedForkVersion } from "../packages/coding-agent/src/utils/fork-version.ts";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, "..");
@@ -128,6 +129,18 @@ function packageNameFromLockPath(lockPath) {
 }
 
 function registryTarballUrl(packageName, version) {
+	const forkRepository = readJson(join(codingAgentDir, "package.json")).piConfig?.forkRepository;
+	if (forkRepository !== undefined) {
+		if (
+			typeof forkRepository !== "string" ||
+			!/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/.test(forkRepository) ||
+			!isMaintainedForkVersion(version)
+		) {
+			throw new Error("Invalid fork repository or release version");
+		}
+		const archive = `${packageName.replace(/^@/, "").replace("/", "-")}-${version}.tgz`;
+		return `https://github.com/${forkRepository}/releases/download/v${version}/${archive}`;
+	}
 	const tarballName = packageName.startsWith("@") ? packageName.split("/")[1] : packageName;
 	return `https://registry.npmjs.org/${packageName}/-/${tarballName}-${version}.tgz`;
 }
