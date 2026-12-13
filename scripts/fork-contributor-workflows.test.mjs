@@ -21,24 +21,11 @@ for (const filename of ["approve-contributor.yml", "issue-gate.yml", "pr-gate.ym
 	}
 }
 
-test("p2 cloud bundle gates dispatch and successful main CI uploads to the community repository", () => {
-	const workflow = parse(readFileSync(new URL("../.github/workflows/p2-cloud-bundle.yml", import.meta.url), "utf8"));
-	const condition = workflow.jobs.publish.if;
-	for (const repository of ["earendil-works/pi", "chenhaoxiang/pi", "someone/pi", "earendil-works/pi-copy"]) {
-		for (const [eventName, run, eligible] of [
-			["workflow_dispatch", undefined, true],
-			["workflow_run", { conclusion: "success", event: "push", head_branch: "main", head_repository: { full_name: repository } }, true],
-			["workflow_run", { conclusion: "failure", event: "push", head_branch: "main", head_repository: { full_name: repository } }, false],
-			["workflow_run", { conclusion: "success", event: "pull_request", head_branch: "main", head_repository: { full_name: repository } }, false],
-			["workflow_run", { conclusion: "success", event: "push", head_branch: "topic", head_repository: { full_name: repository } }, false],
-			["workflow_run", { conclusion: "success", event: "push", head_branch: "main", head_repository: { full_name: "someone/other" } }, false],
-		]) {
-			const github = { repository, event_name: eventName, event: { workflow_run: run } };
-			assert.equal(
-				runInNewContext(condition, { github }, { timeout: 100 }),
-				repository === "earendil-works/pi" && eligible,
-				`${repository}: ${eventName}: ${JSON.stringify(run)}`,
-			);
-		}
+test("preview packages gates publish and cleanup jobs to the community repository", () => {
+	const workflow = parse(readFileSync(new URL("../.github/workflows/preview-packages.yml", import.meta.url), "utf8"));
+	for (const jobName of ["publish", "cleanup"]) {
+		const condition = workflow.jobs[jobName].if;
+		assert.equal(typeof condition, "string", `${jobName} should define an if guard`);
+		assert.ok(condition.includes("github.repository == 'earendil-works/pi'"), `${jobName} must gate to earendil-works/pi`);
 	}
 });

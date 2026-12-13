@@ -56,17 +56,15 @@ jobs:
         if: github.repository == 'earendil-works/pi'
         run: npm run check:released-changelogs
 
+  # Tests are split across parallel jobs so the slowest suites do not run back to back.
   test:
     name: test (${{ matrix.name }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: coding-agent
-          - name: durable
-          - name: chord
-          - name: other
+        os: [ubuntu-latest]
+        name: [coding-agent, durable, chord, other]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -76,7 +74,7 @@ jobs:
           node-version: 22
           cache: npm
       - name: Install system dependencies
-        if: matrix.name != 'durable' && matrix.name != 'chord'
+        if: runner.os == 'Linux' && matrix.name != 'durable' && matrix.name != 'chord'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends fd-find ripgrep
@@ -96,21 +94,9 @@ jobs:
         run: npm run build:daemon --workspace packages/env
       - name: Test
         env:
-          SUITE: ${{ matrix.name }}
           PI_NO_LOCAL_LLM: '1'
           VITEST_MAX_WORKERS: 2
-        run: |
-          if [ "$SUITE" != other ]; then
-            npm run test --workspace "packages/$SUITE"
-            exit 0
-          fi
-          args=()
-          for dir in packages/*/; do
-            case "$dir" in packages/coding-agent/ | packages/durable/ | packages/chord/) continue ;; esac
-            args+=(--workspace "${dir%/}")
-          done
-          npm run test:scripts
-          npm run test --if-present "${args[@]}"
+        run: scripts/test-suite.sh "${{ matrix.name }}"
 
   mcp-conformance:
     runs-on: ubuntu-latest
