@@ -4,7 +4,7 @@ project: pi
 status: active
 truth_mode: maintained
 created: 2026-10-07
-updated: 2026-12-13
+updated: 2026-12-23
 ssot: true
 owner: chx
 ---
@@ -14,10 +14,10 @@ owner: chx
 ## Source and versions
 
 - Fork: `chenhaoxiang/pi`; community: `earendil-works/pi`.
-- `main` is our reviewed maintenance/release branch. The `1.10.0-fork.1` source candidate integrates the complete community v1.10.0 dependency closure from exact tag `v1.10.0` (`23b38e60d3506a7fefc2b31db65e680f4d7a8350`) plus the two post-tag upstream test/catalog CI fixes (`7175d0663` and `49f07ad83` for retired `models.dev` OpenAI/Z.AI entries), while retaining fork retry, transport, security, scheduling and update-channel safeguards. Prior fork releases (`1.8.0-fork.1`, `1.7.0-fork.1`, `1.6.1-fork.1`, `1.6.0-fork.2`, `1.6.0-fork.1`, `1.5.2-fork.3`) remain immutable rollback history.
+- `main` is our reviewed maintenance/release branch. The `1.11.0-fork.1` source candidate integrates the complete community v1.11.0 dependency closure from exact tag `v1.11.0` (`968e93846beaa5c881d32ed95dd8b7be072e323f`) plus the post-tag upstream Bedrock catalog test fix (`d03c89a0bb`), while retaining fork retry, transport, security, scheduling and update-channel safeguards. Prior fork releases (`1.10.0-fork.1`, `1.8.0-fork.1`, `1.7.0-fork.1`, `1.6.1-fork.1`, `1.6.0-fork.2`, `1.6.0-fork.1`, `1.5.2-fork.3`) remain immutable rollback history.
 - `upstream-main` is a pure community mirror. The initial fork's 40 post-release community commits were preserved on this mirror, not included in the first maintenance baseline. Update it only by fast-forward; preserve divergence instead of force-pushing.
 - Configure `upstream` as read-only, with push URL `DISABLED`. Community synchronization and fork release changes require isolated branches, tests, independent review and normal PR merges.
-- The public workspace packages share `1.10.0-fork.1`. This source candidate retains the run-scoped scheduled execution and compaction host contracts; release publication, installed payloads and loaded sessions remain separate evidence. The existing `1.8.0-fork.1`, `1.7.0-fork.1`, `1.6.1-fork.1`, `1.6.0-fork.2`, `1.6.0-fork.1` and `1.5.2-fork.3` installations and their immutable release assets must remain available. Future releases retain `<community-base>-fork.<positive revision>` naming and immutable v-prefixed tags.
+- The public workspace packages share `1.11.0-fork.1`. This source candidate retains the run-scoped scheduled execution and compaction host contracts; release publication, installed payloads and loaded sessions remain separate evidence. The existing `1.10.0-fork.1`, `1.8.0-fork.1`, `1.7.0-fork.1`, `1.6.1-fork.1`, `1.6.0-fork.2`, `1.6.0-fork.1` and `1.5.2-fork.3` installations and their immutable release assets must remain available. Future releases retain `<community-base>-fork.<positive revision>` naming and immutable v-prefixed tags.
 
 Platform protection for the maintenance and mirror refs is specified in [branch protection](fork-branch-protection.md). Its rollout does not publish or hot-reload a release.
 
