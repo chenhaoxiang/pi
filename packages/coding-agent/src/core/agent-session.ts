@@ -669,9 +669,9 @@ export class AgentSession {
 					...options,
 					// AgentSession owns retries for this accepted run; do not nest provider retries.
 					maxRetries: 0,
-					onResponse: async (event) => {
+					onResponse: async (event, responseModel) => {
 						this._scheduledExecution.observeResponse(request, event.status, event.headers);
-						await options?.onResponse?.(event, model);
+						await options?.onResponse?.(event, responseModel ?? model);
 					},
 				});
 				void response.result().then(

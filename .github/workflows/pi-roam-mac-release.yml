@@ -117,6 +117,7 @@ defaults:
 
 jobs:
   plan:
+    if: github.repository == 'earendil-works/pi'
     runs-on: ubuntu-latest
     # ci.yml takes about 10 minutes; its result is waited for up to 45.
     timeout-minutes: 50

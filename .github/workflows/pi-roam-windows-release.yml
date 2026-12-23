@@ -114,6 +114,7 @@ jobs:
   # Also its version (ci/version.sh, from GitHub's record of the commit, never from a build runner), the channel's
   # address (its folder, ending in /) and the publisher the build is packed for.
   pick:
+    if: github.repository == 'earendil-works/pi'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

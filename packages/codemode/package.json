@@ -70,7 +70,7 @@
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/earendil-works/pi.git",
+		"url": "git+https://github.com/chenhaoxiang/pi.git",
 		"directory": "packages/codemode"
 	},
 	"engines": {
