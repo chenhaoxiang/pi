@@ -65,6 +65,7 @@ defaults:
 jobs:
   # The commit's version, and the publisher and channel as outputs for verify's `with`, which cannot read `env`.
   version:
+    if: github.repository == 'earendil-works/pi'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -94,6 +95,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   scripts:
+    if: github.repository == 'earendil-works/pi'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -143,6 +145,7 @@ jobs:
         run: ci/test.sh
 
   test:
+    if: github.repository == 'earendil-works/pi'
     runs-on: windows-2025
     timeout-minutes: 30
     permissions:
@@ -169,6 +172,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
   build:
+    if: github.repository == 'earendil-works/pi'
     uses: ./.github/workflows/pi-roam-windows-build.yml # zizmor: ignore[self-repository]
     with:
       sha: ${{ github.sha }}
