@@ -148,9 +148,9 @@ test("shx retains mkdir, recursive copy, globbed assets, chmod and recursive cle
 test("dependency lock excludes the braces chain and pins the corrected consumers", () => {
 	const lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8"));
 	assert.equal(lock.packages["node_modules/shell-quote"].version, "1.12.0");
-	assert.equal(lock.packages["node_modules/source-map-js"].version, "1.2.2");
+	assert.equal(lock.packages["node_modules/source-map-js"].version, "1.3.0");
 	assert.equal(sandboxRequire("shell-quote/package.json").version, "1.12.0");
-	assert.equal(postcssRequire("source-map-js/package.json").version, "1.2.2");
+	assert.equal(postcssRequire("source-map-js/package.json").version, "1.3.0");
 	for (const name of ["braces", "micromatch", "fast-glob"]) {
 		assert.equal(Object.keys(lock.packages).some((key) => key === `node_modules/${name}` || key.endsWith(`/node_modules/${name}`)), false);
 	}
