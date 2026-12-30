@@ -1,12 +1,21 @@
 import { getEventListeners } from "node:events";
 import { describe, expect, it, vi } from "vitest";
 import { fauxAssistantMessage } from "../src/providers/faux.ts";
-import { isRetryableAssistantError, type RetryPolicy, retryAssistantCall, retryDelayMs } from "../src/utils/retry.ts";
+import {
+	DEFAULT_MAX_CONSECUTIVE_SAME_ERROR_RETRIES,
+	isRetryableAssistantError,
+	type RetryPolicy,
+	retryAssistantCall,
+	retryDelayMs,
+	retryErrorFingerprint,
+} from "../src/utils/retry.ts";
 
 const openAIExplicitRetryMessage =
 	"An error occurred while processing your request. You can retry your request, or contact us through our help center at help.openai.com if the error persists. Please include the request ID req_******** in your message.";
 const bedrockExplicitRetryMessage =
 	'{"message":"The system encountered an unexpected error during processing. Try your request again."}';
+const openAIRateLimitMessage =
+	"Error: Rate limit reached for gpt-6.1-sol in organization org_test on tokens per min (TPM): Limit 1000000, Used 667065, Requested 416459. Please try again in 5.011s. Visit https://platform.openai.com/account/rate-limits to learn more. You can increase your rate limit by adding a payment method to your account at https://platform.openai.com/account/billing.";
 const nvidiaNIMResourceExhaustedMessage = "ResourceExhausted: Worker local total request limit reached (288/48)";
 const bunFetchSocketClosedMessage =
 	"The socket connection was closed unexpectedly. For more information, pass `verbose: true` in the second argument to fetch()";
@@ -190,6 +199,36 @@ describe("provider retry classification", () => {
 		).toBe(true);
 	});
 
+	it.each([
+		["OpenAI TPM", openAIRateLimitMessage],
+		["OpenAI RPM", openAIRateLimitMessage.replace("tokens per min (TPM)", "requests per min (RPM)")],
+		[
+			"JSON-wrapped OpenAI",
+			JSON.stringify({ error: { message: openAIRateLimitMessage, code: "rate_limit_exceeded" } }),
+		],
+		["uppercase help URL", "429 too many requests; see HTTPS://EXAMPLE.COM/BILLING"],
+		["transport endpoint", "request to https://billing.example.com/token failed, reason:"],
+	])("retries %s errors without treating URLs as billing exhaustion", (_label, errorMessage) => {
+		expect(isRetryableAssistantError(fauxAssistantMessage("", { stopReason: "error", errorMessage }))).toBe(true);
+	});
+
+	it.each([
+		"429 billing exhausted; see https://example.com/help",
+		`${openAIRateLimitMessage} insufficient_quota`,
+		'429 {"url":"https://example.com/help","code":"insufficient_quota"}',
+		"429 {'url':'https://example.com/help','message':'billing exhausted'}",
+		'429 {"url":"https://example.com/help","code":1308}',
+	])("keeps real account limits terminal alongside URLs: %s", (errorMessage) => {
+		expect(isRetryableAssistantError(fauxAssistantMessage("", { stopReason: "error", errorMessage }))).toBe(false);
+	});
+
+	it.each([
+		"400 invalid request; see https://example.com/account/rate-limits",
+		'401 {"url":"https://example.com/help/503","code":"invalid_api_key"}',
+	])("does not infer transient failure from a URL: %s", (errorMessage) => {
+		expect(isRetryableAssistantError(fauxAssistantMessage("", { stopReason: "error", errorMessage }))).toBe(false);
+	});
+
 	it("keeps provider limit errors non-retryable", () => {
 		expect(
 			isRetryableAssistantError(
@@ -291,10 +330,35 @@ describe("provider retry classification", () => {
 	});
 });
 
+describe("retryErrorFingerprint", () => {
+	it("collapses common request ids while preserving the failure class", () => {
+		expect(retryErrorFingerprint("503 overloaded request_id=req_abc123")).toBe(
+			retryErrorFingerprint("503 overloaded request_id=req_def456"),
+		);
+		expect(retryErrorFingerprint("503 overloaded request id: abc123")).toBe(
+			retryErrorFingerprint("503 overloaded request_id=req_def456"),
+		);
+		expect(retryErrorFingerprint("503 overloaded")).not.toBe(retryErrorFingerprint("429 rate limit"));
+	});
+});
+
 describe("retryDelayMs", () => {
+	it("follows the stepped schedule and stays at 100 seconds through retry 600", () => {
+		const seconds = [1, 3, 5, 6, 8, 10, 12, 14, 16, 18, 20, 22, 26, 30, 35, 40, 50, 60, 70, 80, 90, 100];
+		const delays = Array.from({ length: 600 }, (_, i) => retryDelayMs({ baseDelayMs: 1000 }, i + 1));
+		expect(delays).toEqual([...seconds, ...Array<number>(578).fill(100)].map((seconds) => seconds * 1000));
+	});
+
+	it("scales the schedule with the configured base delay", () => {
+		expect([1, 2, 3, 22, 600].map((attempt) => retryDelayMs({ baseDelayMs: 10 }, attempt))).toEqual([
+			10, 30, 50, 1000, 1000,
+		]);
+		expect(retryDelayMs({ baseDelayMs: 0 }, 600)).toBe(0);
+	});
+
 	it("caps agent retry delay", () => {
 		// Regression for #8826.
-		expect(retryDelayMs({ baseDelayMs: 2000 }, 6)).toBe(60000);
+		expect(retryDelayMs({ baseDelayMs: 2000 }, 600)).toBe(100000);
 		expect(retryDelayMs({ baseDelayMs: 2000, maxAgentDelayMs: 5000 }, 5)).toBe(5000);
 		expect(retryDelayMs({ baseDelayMs: 2000, maxAgentDelayMs: 0 }, 5)).toBe(0);
 	});
@@ -333,6 +397,22 @@ describe("retryAssistantCall", () => {
 		expect(onRetryFinished).not.toHaveBeenCalled();
 	});
 
+	it("recovers from an OpenAI rate limit with billing guidance through the configured retry policy", async () => {
+		const produce = vi
+			.fn()
+			.mockResolvedValueOnce(fauxAssistantMessage("", { stopReason: "error", errorMessage: openAIRateLimitMessage }))
+			.mockResolvedValueOnce(fauxAssistantMessage("recovered"));
+		const onRetryScheduled = vi.fn();
+		const onRetryFinished = vi.fn();
+
+		const response = await retryAssistantCall(produce, enabled, undefined, { onRetryScheduled, onRetryFinished });
+
+		expect(response.content).toEqual([{ type: "text", text: "recovered" }]);
+		expect(produce).toHaveBeenCalledTimes(2);
+		expect(onRetryScheduled).toHaveBeenCalledWith(1, enabled.maxRetries, 0, openAIRateLimitMessage);
+		expect(onRetryFinished).toHaveBeenCalledWith(true, 1);
+	});
+
 	it("retries a transient error up to maxRetries then returns the final error", async () => {
 		const produce = vi.fn(async () => fauxAssistantMessage("", { stopReason: "error", errorMessage: "terminated" }));
 		const onRetryScheduled = vi.fn();
@@ -342,6 +422,64 @@ describe("retryAssistantCall", () => {
 		expect(produce).toHaveBeenCalledTimes(4); // 1 initial + 3 retries
 		expect(onRetryScheduled).toHaveBeenCalledTimes(3);
 		expect(onRetryFinished).toHaveBeenCalledWith(false, 3, "terminated");
+	});
+
+	it("resets the circuit streak when the transient error changes", async () => {
+		const policy: RetryPolicy = {
+			enabled: true,
+			maxRetries: 6,
+			baseDelayMs: 0,
+			maxConsecutiveSameErrorRetries: 3,
+		};
+		const errors = [
+			"503 overloaded",
+			"429 rate limit",
+			"503 overloaded",
+			"429 rate limit",
+			"503 overloaded",
+			"429 rate limit",
+			"503 overloaded",
+		];
+		let index = 0;
+		const produce = vi.fn(async () =>
+			fauxAssistantMessage("", { stopReason: "error", errorMessage: errors[index++] ?? "503 overloaded" }),
+		);
+		const onRetryScheduled = vi.fn();
+		const onRetryFinished = vi.fn();
+
+		await retryAssistantCall(produce, policy, undefined, { onRetryScheduled, onRetryFinished });
+
+		expect(produce).toHaveBeenCalledTimes(7);
+		expect(onRetryScheduled).toHaveBeenCalledTimes(6);
+		expect(onRetryFinished).toHaveBeenCalledWith(false, 6, "503 overloaded");
+	});
+
+	it("opens a circuit for repeated equivalent transient errors before the broad retry budget", async () => {
+		const policy: RetryPolicy = {
+			enabled: true,
+			maxRetries: 600,
+			baseDelayMs: 0,
+			maxConsecutiveSameErrorRetries: DEFAULT_MAX_CONSECUTIVE_SAME_ERROR_RETRIES,
+		};
+		const produce = vi.fn(async () =>
+			fauxAssistantMessage("", {
+				stopReason: "error",
+				errorMessage: `503 overloaded request_id=req_${produce.mock.calls.length}`,
+			}),
+		);
+		const onRetryScheduled = vi.fn();
+		const onRetryFinished = vi.fn();
+
+		const res = await retryAssistantCall(produce, policy, undefined, { onRetryScheduled, onRetryFinished });
+
+		expect(res.stopReason).toBe("error");
+		expect(produce).toHaveBeenCalledTimes(DEFAULT_MAX_CONSECUTIVE_SAME_ERROR_RETRIES);
+		expect(onRetryScheduled).toHaveBeenCalledTimes(DEFAULT_MAX_CONSECUTIVE_SAME_ERROR_RETRIES - 1);
+		expect(onRetryFinished).toHaveBeenCalledWith(
+			false,
+			DEFAULT_MAX_CONSECUTIVE_SAME_ERROR_RETRIES - 1,
+			expect.any(String),
+		);
 	});
 
 	it("reports capped retry delays", async () => {

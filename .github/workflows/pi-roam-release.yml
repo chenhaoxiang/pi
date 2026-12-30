@@ -77,7 +77,7 @@ env:
 
 jobs:
   daemons:
-    if: ${{ !inputs.daemons-built }}
+    if: ${{ github.repository == 'earendil-works/pi' && !inputs.daemons-built }}
     # Workspace-relative as env.yml and build-binaries.yml call it: actionlint refuses GitHub's `$/` form yet, and a
     # job's reusable workflow is read from this run's commit, never from a runner's files.
     uses: ./.github/workflows/env-daemons.yml # zizmor: ignore[self-repository]
@@ -90,7 +90,7 @@ jobs:
   release:
     needs: daemons
     # The daemons built here, or by the caller (`daemons-built`: this run's skipped job).
-    if: ${{ !cancelled() && (needs.daemons.result == 'success' || (inputs.daemons-built && needs.daemons.result == 'skipped')) }}
+    if: ${{ github.repository == 'earendil-works/pi' && !cancelled() && (needs.daemons.result == 'success' || (inputs.daemons-built && needs.daemons.result == 'skipped')) }}
     runs-on: ubuntu-latest
     # The build of Pi Roam and its packages, two installs from the registry and the release test: a few minutes (the
     # test's cases about 25 seconds on a laptop's Linux container), each case bounded at 15 minutes by test:release.

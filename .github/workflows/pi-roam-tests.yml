@@ -18,6 +18,7 @@ concurrency:
 
 jobs:
   test:
+    if: github.repository == 'earendil-works/pi'
     name: test (${{ matrix.shard }}/32)
     runs-on: ubuntu-latest
     timeout-minutes: 40

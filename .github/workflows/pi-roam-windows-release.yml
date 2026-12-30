@@ -173,6 +173,7 @@ jobs:
   # The commit, by its SHA, which the jobs that build and check take: a branch name would build whatever the branch
   # holds by then. Whether this run publishes it, and the values the signing and checking jobs take either way.
   plan:
+    if: github.repository == 'earendil-works/pi'
     runs-on: ubuntu-latest
     # ci.yml takes about 10 minutes; its result is waited for up to 45.
     timeout-minutes: 50

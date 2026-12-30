@@ -1,4 +1,7 @@
-import { DEFAULT_MAX_AGENT_RETRY_DELAY_MS } from "@earendil-works/pi-ai/utils/retry";
+import {
+	DEFAULT_MAX_AGENT_RETRY_DELAY_MS,
+	DEFAULT_MAX_CONSECUTIVE_SAME_ERROR_RETRIES,
+} from "@earendil-works/pi-ai/utils/retry";
 
 /** Runtime defaults shared by settings accessors and the published JSON Schema. */
 export const SETTINGS_DEFAULTS = {
@@ -17,10 +20,12 @@ export const SETTINGS_DEFAULTS = {
 	},
 	retry: {
 		enabled: true,
-		maxRetries: 3,
-		baseDelayMs: 2000,
+		maxRetries: 600,
+		baseDelayMs: 1000,
 		maxAgentDelayMs: DEFAULT_MAX_AGENT_RETRY_DELAY_MS,
+		maxConsecutiveSameErrorRetries: DEFAULT_MAX_CONSECUTIVE_SAME_ERROR_RETRIES,
 		provider: {
+			responseHeadersTimeoutMs: 120000,
 			maxRetryDelayMs: 60000,
 		},
 	},

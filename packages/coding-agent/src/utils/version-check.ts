@@ -1,9 +1,12 @@
 import { compare, valid } from "semver";
+import { isMaintainedForkVersion } from "./fork-version.ts";
 import { fetchWithRetry } from "./management-http.ts";
 import { getPiUserAgent } from "./pi-user-agent.ts";
 
 const LATEST_VERSION_URL = "https://pi.dev/api/latest-version";
 const DEFAULT_VERSION_CHECK_TIMEOUT_MS = 10000;
+
+export { isMaintainedForkVersion };
 
 export interface LatestPiRelease {
 	version: string;
@@ -50,9 +53,10 @@ export function isNewerPackageVersion(candidateVersion: string, currentVersion: 
 
 export async function getLatestPiRelease(
 	currentVersion: string,
-	options: { timeoutMs?: number; retry?: boolean } = {},
+	options: { timeoutMs?: number; retry?: boolean; allowMaintainedFork?: boolean } = {},
 ): Promise<LatestPiRelease | undefined> {
-	if (process.env.PI_OFFLINE) return undefined;
+	if (process.env.PI_OFFLINE || (isMaintainedForkVersion(currentVersion) && !options.allowMaintainedFork))
+		return undefined;
 
 	const response = await fetchWithRetry(
 		LATEST_VERSION_URL,
@@ -89,7 +93,7 @@ export async function getLatestPiRelease(
 
 export async function getLatestPiVersion(
 	currentVersion: string,
-	options: { timeoutMs?: number; retry?: boolean } = {},
+	options: { timeoutMs?: number; retry?: boolean; allowMaintainedFork?: boolean } = {},
 ): Promise<string | undefined> {
 	return (await getLatestPiRelease(currentVersion, options))?.version;
 }

@@ -2,7 +2,7 @@ import { type Static, type TSchemaOptions, Type } from "typebox";
 import { ModelThinkingLevelSchema } from "./pi-ai-schemas.ts";
 import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
 
-function nonNegativeSafeInteger(options: { default?: number } = {}) {
+function nonNegativeSafeInteger(options: TSchemaOptions = {}) {
 	return Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER, ...options });
 }
 
@@ -42,6 +42,14 @@ const BranchSummarySettingsSchema = Type.Object({
 });
 
 const ProviderRetrySettingsSchema = Type.Object({
+	responseHeadersTimeoutMs: Type.Optional(
+		Type.Number({
+			minimum: 0,
+			description:
+				"Codex pre-response deadline in milliseconds (SSE response headers or WebSocket first event); does not cap model thinking after the transport is acknowledged. Set 0 to disable.",
+			default: SETTINGS_DEFAULTS.retry.provider.responseHeadersTimeoutMs,
+		}),
+	),
 	timeoutMs: Type.Optional(Type.Number({ description: "SDK or provider request timeout in milliseconds." })),
 	maxRetries: Type.Optional(Type.Number({ description: "SDK or provider retry attempts." })),
 	maxRetryDelayMs: Type.Optional(
@@ -57,11 +65,17 @@ const RetrySettingsSchema = Type.Object({
 	maxRetries: Type.Optional(Type.Number({ default: SETTINGS_DEFAULTS.retry.maxRetries })),
 	baseDelayMs: Type.Optional(
 		Type.Number({
-			description: "Exponential backoff base delay in milliseconds: 2s, 4s, 8s.",
+			description: "Stepped backoff base delay in milliseconds; scales the 1, 3, 5, ... 100 schedule.",
 			default: SETTINGS_DEFAULTS.retry.baseDelayMs,
 		}),
 	),
 	maxAgentDelayMs: Type.Optional(Type.Number({ default: SETTINGS_DEFAULTS.retry.maxAgentDelayMs })),
+	maxConsecutiveSameErrorRetries: Type.Optional(
+		nonNegativeSafeInteger({
+			description: "Stop after this many consecutive equivalent transient errors; 0 disables the circuit breaker.",
+			default: SETTINGS_DEFAULTS.retry.maxConsecutiveSameErrorRetries,
+		}),
+	),
 	provider: Type.Optional(ProviderRetrySettingsSchema),
 	maxDelayMs: Type.Optional(
 		Type.Number({
